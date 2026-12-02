@@ -1,37 +1,27 @@
-import { useEffect, useState } from "react";
+import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import { Flame } from "lucide-react";
-import { getTopViewed } from "@/lib/viewTracker";
+import { useTranslation } from "react-i18next";
+import { useTopViewed } from "@/hooks/useViews";
+import { usePokemonByIds } from "@/hooks/usePokemon";
 
 const art = (id: number) =>
   `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/${id}.png`;
 
 const TrendingNow = () => {
-  const [items, setItems] = useState<{ id: number; count: number; name?: string }[]>([]);
+  const { t } = useTranslation();
+  const top = useTopViewed(10);
+  const topIds = useMemo(() => top.map((entry) => entry.id), [top]);
+  const { data: pokemonList = [] } = usePokemonByIds(topIds);
 
-  useEffect(() => {
-    const load = async () => {
-      const top = getTopViewed(10);
-      if (top.length === 0) return setItems([]);
-      const enriched = await Promise.all(
-        top.map(async (t) => {
-          try {
-            const r = await fetch(`https://pokeapi.co/api/v2/pokemon/${t.id}`);
-            const d = await r.json();
-            return { ...t, name: d.name as string };
-          } catch {
-            return { ...t, name: `#${t.id}` };
-          }
-        })
-      );
-      setItems(enriched);
-    };
-    load();
-    const handler = () => load();
-    window.addEventListener("pokedex-views-updated", handler);
-    return () => window.removeEventListener("pokedex-views-updated", handler);
-  }, []);
+  const items = useMemo(() => {
+    const nameById = new Map(pokemonList.map((p) => [p.id, p.name]));
+    return top.map((entry) => ({
+      ...entry,
+      name: nameById.get(entry.id) || `#${entry.id}`,
+    }));
+  }, [top, pokemonList]);
 
   if (items.length === 0) return null;
 
@@ -47,13 +37,15 @@ const TrendingNow = () => {
           <div>
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-pixel-green/40 bg-pixel-green/10 mb-3">
               <span className="w-2 h-2 rounded-full bg-pixel-green animate-glow-pulse" />
-              <span className="font-pixel text-[8px] tracking-widest text-pixel-green">LIVE</span>
+              <span className="font-pixel text-[8px] tracking-widest text-pixel-green">
+                {t("trending.live")}
+              </span>
             </div>
             <h2 className="font-pixel text-2xl md:text-4xl flex items-center gap-3 text-glow-red">
-              <Flame className="w-7 h-7" /> TRENDING NOW
+              <Flame className="w-7 h-7" /> {t("trending.title")}
             </h2>
             <p className="text-muted-foreground mt-2 max-w-lg">
-              The Pokémon you've been viewing the most on this device.
+              {t("trending.subtitle")}
             </p>
           </div>
         </motion.div>
@@ -86,7 +78,9 @@ const TrendingNow = () => {
                   </div>
                   <div className="font-pixel text-[10px] uppercase truncate text-center">{p.name}</div>
                   <div className="font-pixel text-[8px] text-muted-foreground text-center mt-1">
-                    {p.count} VIEW{p.count > 1 ? "S" : ""}
+                    {p.count === 1
+                      ? t("trending.view_one", { count: p.count })
+                      : t("trending.view_other", { count: p.count })}
                   </div>
                 </Link>
               </motion.div>

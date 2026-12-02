@@ -1,5 +1,6 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import { useTranslation } from "react-i18next";
 
 interface IntroAnimationProps {
   onComplete: () => void;
@@ -8,8 +9,16 @@ interface IntroAnimationProps {
 const TITLE = "POKEDEX";
 
 const IntroAnimation = ({ onComplete }: IntroAnimationProps) => {
+  const { t } = useTranslation();
   const [phase, setPhase] = useState<"dark" | "title" | "subtitle" | "fade">("dark");
   const [visibleLetters, setVisibleLetters] = useState(0);
+  const completedRef = useRef(false);
+
+  const finish = useCallback(() => {
+    if (completedRef.current) return;
+    completedRef.current = true;
+    onComplete();
+  }, [onComplete]);
 
   useEffect(() => {
     const timers: NodeJS.Timeout[] = [];
@@ -22,21 +31,45 @@ const IntroAnimation = ({ onComplete }: IntroAnimationProps) => {
 
     timers.push(setTimeout(() => setPhase("subtitle"), 700 + TITLE.length * 150 + 300));
     timers.push(setTimeout(() => setPhase("fade"), 700 + TITLE.length * 150 + 2500));
-    timers.push(setTimeout(onComplete, 700 + TITLE.length * 150 + 3200));
+    timers.push(setTimeout(finish, 700 + TITLE.length * 150 + 3200));
 
     return () => timers.forEach(clearTimeout);
-  }, [onComplete]);
+  }, [finish]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" || e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        finish();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [finish]);
 
   return (
     <AnimatePresence>
       {phase !== "fade" ? (
         <motion.div
-          className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-background"
+          onClick={finish}
+          className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-background cursor-pointer"
           exit={{ opacity: 0 }}
           transition={{ duration: 0.7 }}
         >
           {/* Pixel grid background */}
           <div className="absolute inset-0 pixel-grid-bg opacity-20" />
+
+          {/* Skip button */}
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              finish();
+            }}
+            className="absolute top-6 right-6 z-10 font-pixel text-[9px] px-4 py-2 rounded-lg border border-border bg-card/70 text-muted-foreground hover:text-foreground hover:border-primary/50 transition-colors"
+          >
+            {t("intro.skip")}
+          </button>
 
           {/* Pokeball spinner */}
           <motion.div
@@ -88,9 +121,9 @@ const IntroAnimation = ({ onComplete }: IntroAnimationProps) => {
                 animate={{ opacity: 1 }}
                 transition={{ duration: 0.5 }}
               >
-                Welcome to the Pokedex.
+                {t("intro.subtitle_1")}
                 <br />
-                Explore all Pokémon ever discovered.
+                {t("intro.subtitle_2")}
               </motion.p>
             )}
           </AnimatePresence>

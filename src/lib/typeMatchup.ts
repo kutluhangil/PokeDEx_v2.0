@@ -1,3 +1,5 @@
+import type { PokemonBasic } from "./pokemon";
+
 // Complete Pokemon Type Matchup Matrix
 export const TYPE_LIST = [
   "normal", "fire", "water", "electric", "grass", "ice",
@@ -79,4 +81,125 @@ export function getTeamDefensiveAnalysis(pokemonTypesList: string[][]) {
   });
 
   return totals;
+}
+
+/**
+ * Calculates best STAB offensive multiplier a Pokémon with `types` deals against each type.
+ */
+export function getOffensiveCoverage(types: string[]): Record<string, number> {
+  const coverage: Record<string, number> = {};
+  TYPE_LIST.forEach((defender) => {
+    if (!types || types.length === 0) {
+      coverage[defender] = 1.0;
+      return;
+    }
+    let best = 0;
+    types.forEach((attacker) => {
+      const chart = TYPE_CHART[attacker];
+      const mult = chart && chart[defender] !== undefined ? chart[defender] : 1.0;
+      if (mult > best) best = mult;
+    });
+    coverage[defender] = best;
+  });
+  return coverage;
+}
+
+export function getTeamOffensiveAnalysis(pokemonTypesList: string[][]): {
+  superEffective: string[];
+  uncovered: string[];
+} {
+  const superEffectiveSet = new Set<string>();
+  pokemonTypesList.forEach((types) => {
+    const cov = getOffensiveCoverage(types);
+    TYPE_LIST.forEach((target) => {
+      if (cov[target] >= 2.0) superEffectiveSet.add(target);
+    });
+  });
+  const superEffective = TYPE_LIST.filter((t) => superEffectiveSet.has(t));
+  const uncovered = TYPE_LIST.filter((t) => !superEffectiveSet.has(t));
+  return { superEffective, uncovered };
+}
+
+export interface SynergyRecommendation {
+  pokemon: PokemonBasic;
+  synergyScore: number;
+  synergyPercent: number;
+  coveredWeaknesses: string[];
+  offensiveAdds: string[];
+}
+
+/**
+ * Solves for the top `limit` candidate Pokémon that best patch the current team's
+ * defensive weaknesses and expand offensive STAB coverage.
+ */
+export function recommendTeamCandidates(
+  currentTeam: PokemonBasic[],
+  candidatePool: PokemonBasic[],
+  limit = 5
+): SynergyRecommendation[] {
+  const existingIds = new Set(currentTeam.map((p) => p.id));
+  const existingTypes = new Set(currentTeam.flatMap((p) => p.types));
+  const teamTypesList = currentTeam.map((p) => p.types);
+
+  const defTotals = getTeamDefensiveAnalysis(teamTypesList);
+  const { uncovered } = getTeamOffensiveAnalysis(teamTypesList);
+  const uncoveredSet = new Set(uncovered);
+
+  const scored: SynergyRecommendation[] = [];
+
+  for (const candidate of candidatePool) {
+    if (existingIds.has(candidate.id)) continue;
+
+    const defMults = getDefensiveMultipliers(candidate.types);
+    const offCov = getOffensiveCoverage(candidate.types);
+
+    let score = 0;
+    const coveredWeaknesses: string[] = [];
+    const offensiveAdds: string[] = [];
+
+    for (const type of TYPE_LIST) {
+      const teamWeak = defTotals[type] || 0;
+      if (teamWeak > 0) {
+        const candMult = defMults[type];
+        if (candMult === 0) {
+          score += teamWeak * 4.5;
+          coveredWeaknesses.push(type);
+        } else if (candMult < 1) {
+          score += teamWeak * (candMult <= 0.25 ? 4 : 3);
+          coveredWeaknesses.push(type);
+        } else if (candMult > 1) {
+          score -= teamWeak * 1.5;
+        }
+      }
+
+      if (uncoveredSet.has(type) && offCov[type] >= 2) {
+        score += 2.4;
+        offensiveAdds.push(type);
+      }
+    }
+
+    if (candidate.types.length > 0 && candidate.types.every((t) => !existingTypes.has(t))) {
+      score += 2.5;
+    }
+    if (candidate.types.length > 1) score += 0.8;
+    if (candidate.isLegendary || candidate.isMythical) score += 0.4;
+
+    const synergyPercent = Math.min(99, Math.max(52, Math.round(58 + Math.max(0, score) * 2.6)));
+    scored.push({
+      pokemon: candidate,
+      synergyScore: Number(score.toFixed(2)),
+      synergyPercent,
+      coveredWeaknesses,
+      offensiveAdds,
+    });
+  }
+
+  return scored
+    .sort(
+      (a, b) =>
+        b.synergyScore - a.synergyScore ||
+        b.coveredWeaknesses.length + b.offensiveAdds.length - (a.coveredWeaknesses.length + a.offensiveAdds.length) ||
+        a.pokemon.id - b.pokemon.id
+    )
+    .slice(0, limit);
 }

@@ -1,10 +1,29 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useRef, useEffect } from "react";
+import { useNavigate, useLocation } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { ShieldAlert, ShieldCheck, Trash2, Share2, QrCode, ChevronUp, ChevronDown, Sparkles } from "lucide-react";
+import {
+  ShieldAlert,
+  ShieldCheck,
+  Trash2,
+  Share2,
+  QrCode,
+  ChevronUp,
+  ChevronDown,
+  Sparkles,
+  Swords,
+  Plus,
+} from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { type PokemonBasic, getTypeColor } from "@/lib/pokemon";
+import { usePokemonByIds } from "@/hooks/usePokemon";
 import { useTeam } from "@/contexts/TeamContext";
 import { useSettings } from "@/contexts/SettingsContext";
-import { getDefensiveMultipliers, TYPE_LIST } from "@/lib/typeMatchup";
+import {
+  getDefensiveMultipliers,
+  getTeamOffensiveAnalysis,
+  recommendTeamCandidates,
+  TYPE_LIST,
+} from "@/lib/typeMatchup";
 import QRCode from "react-qr-code";
 import { toast } from "sonner";
 
@@ -12,24 +31,61 @@ interface TeamBuilderProps {
   pokemonList: PokemonBasic[];
 }
 
+// Cross-gen Dark/Steel/Fairy/Dragon staples so Auto-Synergy Solver covers all 18 types out of the box
+const CROSS_GEN_SOLVER_STAPLES = [
+  197, 212, 248, 282, 306, 373, 376, 445, 448, 468, 530, 609, 635, 658, 681, 778, 823, 887, 937, 959, 983,
+];
+
 export default function TeamBuilder({ pokemonList }: TeamBuilderProps) {
-  const { teamIds, removeFromTeam, clearTeam } = useTeam();
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { teamIds, addToTeam, removeFromTeam, clearTeam } = useTeam();
   const { shiny } = useSettings();
-  const [isOpen, setIsOpen] = useState(false);
+  const [isOpen, setIsOpen] = useState(() => location.hash === "#team");
   const [showQR, setShowQR] = useState(false);
+  const solverRef = useRef<HTMLDivElement | null>(null);
 
-  // Resolve team members from IDs
+  useEffect(() => {
+    if (location.hash === "#team") {
+      setIsOpen(true);
+    }
+  }, [location.hash]);
+
+  const missingIds = useMemo(() => {
+    const existingSet = new Set(pokemonList.map((p) => p.id));
+    const needed = new Set<number>(teamIds.filter((id) => !existingSet.has(id)));
+    if (isOpen && teamIds.length < 6) {
+      CROSS_GEN_SOLVER_STAPLES.forEach((id) => {
+        if (!existingSet.has(id)) needed.add(id);
+      });
+    }
+    return Array.from(needed);
+  }, [teamIds, pokemonList, isOpen]);
+
+  const { data: extraPokemon = [] } = usePokemonByIds(missingIds);
+
+  const candidatePool = useMemo(() => {
+    const map = new Map<number, PokemonBasic>();
+    pokemonList.forEach((p) => map.set(p.id, p));
+    extraPokemon.forEach((p) => map.set(p.id, p));
+    return Array.from(map.values());
+  }, [pokemonList, extraPokemon]);
+
+  // Resolve team members from IDs across all generations
   const teamMembers = useMemo(() => {
+    const map = new Map<number, PokemonBasic>();
+    candidatePool.forEach((p) => map.set(p.id, p));
     return teamIds
-      .map((id) => pokemonList.find((p) => p.id === id))
-      .filter((p): p is PokemonBasic => !!p);
-  }, [teamIds, pokemonList]);
+      .map((id) => map.get(id))
+      .filter((p): p is PokemonBasic => Boolean(p));
+  }, [teamIds, candidatePool]);
 
-  // Calculate defensive analysis (weaknesses and resistances)
-  const defensiveAnalysis = useMemo(() => {
+  // Defensive + Offensive coverage analysis
+  const { weaknesses, resistances, offensive } = useMemo(() => {
     const totals: Record<string, number> = {};
-    TYPE_LIST.forEach((t) => {
-      totals[t] = 0;
+    TYPE_LIST.forEach((type) => {
+      totals[type] = 0;
     });
 
     teamMembers.forEach((p) => {
@@ -40,17 +96,22 @@ export default function TeamBuilder({ pokemonList }: TeamBuilderProps) {
       });
     });
 
-    // Group types
-    const weaknesses = Object.entries(totals)
-      .filter(([_, score]) => score > 0)
-      .sort((a, b) => b[1] - a[1]); // Strongest weaknesses first
-
-    const resistances = Object.entries(totals)
-      .filter(([_, score]) => score < 0)
-      .sort((a, b) => a[1] - b[1]); // Strongest resistances first
-
-    return { weaknesses, resistances };
+    return {
+      weaknesses: Object.entries(totals)
+        .filter(([, score]) => score > 0)
+        .sort((a, b) => b[1] - a[1]),
+      resistances: Object.entries(totals)
+        .filter(([, score]) => score < 0)
+        .sort((a, b) => a[1] - b[1]),
+      offensive: getTeamOffensiveAnalysis(teamMembers.map((p) => p.types)),
+    };
   }, [teamMembers]);
+
+  // Phase 2: Mathematical 6th Man Auto-Synergy Recommendations
+  const synergySuggestions = useMemo(() => {
+    if (!isOpen || teamMembers.length === 0 || teamMembers.length >= 6) return [];
+    return recommendTeamCandidates(teamMembers, candidatePool, 5);
+  }, [isOpen, teamMembers, candidatePool]);
 
   const shareUrl = useMemo(() => {
     if (teamIds.length === 0) return "";
@@ -93,24 +154,27 @@ export default function TeamBuilder({ pokemonList }: TeamBuilderProps) {
                 <div className="absolute top-1/2 left-1/2 w-1.5 h-1.5 bg-background rounded-full -translate-x-1/2 -translate-y-1/2 border border-primary" />
               </div>
               <span className="font-pixel text-[10px] text-primary text-glow-red">
-                TRAINER TEAM ({teamMembers.length}/6)
+                {t("team.title", { count: teamIds.length })}
               </span>
             </div>
 
             <div className="flex items-center gap-4">
-              {/* Mini preview of team sprites */}
               <div className="flex -space-x-3 overflow-hidden">
                 {teamMembers.map((p) => (
                   <img
                     key={p.id}
-                    src={p.sprite}
+                    src={shiny ? p.shinySprite : p.sprite}
                     alt={p.name}
                     className="w-8 h-8 object-contain drop-shadow"
                     style={{ imageRendering: "pixelated" }}
                   />
                 ))}
               </div>
-              {isOpen ? <ChevronDown className="w-4 h-4 text-muted-foreground" /> : <ChevronUp className="w-4 h-4 text-muted-foreground" />}
+              {isOpen ? (
+                <ChevronDown className="w-4 h-4 text-muted-foreground" />
+              ) : (
+                <ChevronUp className="w-4 h-4 text-muted-foreground" />
+              )}
             </div>
           </div>
 
@@ -122,12 +186,20 @@ export default function TeamBuilder({ pokemonList }: TeamBuilderProps) {
                 animate={{ height: "auto" }}
                 exit={{ height: 0 }}
                 transition={{ duration: 0.3, ease: "easeInOut" }}
-                className="bg-card/95 backdrop-blur-lg overflow-y-auto max-h-[70vh] md:max-h-[50vh] border-t border-border/40"
+                className="bg-card/95 backdrop-blur-lg overflow-y-auto max-h-[72vh] border-t border-border/40"
               >
                 <div className="p-6 grid grid-cols-1 lg:grid-cols-3 gap-6">
-                  {/* Left & Middle - Slots */}
-                  <div className="lg:col-span-2 space-y-4">
-                    <h3 className="font-pixel text-[9px] text-muted-foreground">ACTIVE ROSTER</h3>
+                  {/* Left & Middle - Slots + 6th Man Synergy Solver */}
+                  <div className="lg:col-span-2 space-y-5">
+                    <div className="flex items-center justify-between flex-wrap gap-2">
+                      <h3 className="font-pixel text-[9px] text-muted-foreground">
+                        {t("team.roster")}
+                      </h3>
+                      <span className="font-pixel text-[6.5px] text-accent">
+                        {t("team.offensive_cov")}: {offensive.superEffective.length}/18 TYPES
+                      </span>
+                    </div>
+
                     <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3">
                       {Array.from({ length: 6 }).map((_, idx) => {
                         const p = teamMembers[idx];
@@ -155,53 +227,111 @@ export default function TeamBuilder({ pokemonList }: TeamBuilderProps) {
                                 {p.name}
                               </span>
                               <div className="flex gap-1 mt-1.5">
-                                {p.types.map((t) => (
+                                {p.types.map((type) => (
                                   <span
-                                    key={t}
+                                    key={type}
                                     className="text-[5px] px-1 py-0.5 rounded border capitalize font-pixel"
                                     style={{
-                                      backgroundColor: `hsl(${getTypeColor(t)} / 0.15)`,
-                                      borderColor: `hsl(${getTypeColor(t)} / 0.3)`,
-                                      color: `hsl(${getTypeColor(t)})`,
+                                      backgroundColor: `hsl(${getTypeColor(type)} / 0.15)`,
+                                      borderColor: `hsl(${getTypeColor(type)} / 0.3)`,
+                                      color: `hsl(${getTypeColor(type)})`,
                                     }}
                                   >
-                                    {t.substring(0, 3)}
+                                    {type.substring(0, 3)}
                                   </span>
                                 ))}
                               </div>
                             </div>
                           );
-                        } else {
-                          return (
-                            <div
-                              key={idx}
-                              className="flex flex-col items-center justify-center p-3 rounded-xl border border-dashed border-border/60 bg-muted/5 min-h-[105px]"
-                            >
-                              <div className="w-8 h-8 rounded-full border-2 border-dashed border-muted-foreground/40 flex items-center justify-center mb-2">
-                                <span className="font-pixel text-[8px] text-muted-foreground/40">+</span>
-                              </div>
-                              <span className="font-pixel text-[6px] text-muted-foreground/40">EMPTY SLOT</span>
-                            </div>
-                          );
                         }
+                        return (
+                          <button
+                            key={idx}
+                            type="button"
+                            onClick={() => solverRef.current?.scrollIntoView({ behavior: "smooth" })}
+                            className="flex flex-col items-center justify-center p-3 rounded-xl border border-dashed border-border/60 bg-muted/5 hover:border-accent/60 hover:bg-accent/5 min-h-[105px] transition-colors"
+                          >
+                            <div className="w-8 h-8 rounded-full border-2 border-dashed border-accent/50 flex items-center justify-center mb-2">
+                              <span className="font-pixel text-[8px] text-accent">+</span>
+                            </div>
+                            <span className="font-pixel text-[6px] text-muted-foreground">
+                              {t("team.empty_slot")}
+                            </span>
+                          </button>
+                        );
                       })}
                     </div>
+
+                    {/* Phase 2: Auto-Synergy Solver */}
+                    {synergySuggestions.length > 0 && (
+                      <div
+                        ref={solverRef}
+                        className="p-4 rounded-xl bg-muted/15 border border-accent/35 space-y-3"
+                      >
+                        <div className="flex items-center justify-between flex-wrap gap-2">
+                          <span className="font-pixel text-[8px] text-accent text-glow-cyan flex items-center gap-1.5">
+                            <Sparkles className="w-3.5 h-3.5" />
+                            {t("team.synergy_solver")}
+                          </span>
+                          <span className="font-pixel text-[6px] text-muted-foreground">
+                            {t("team.synergy_hint")}
+                          </span>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-5 gap-2">
+                          {synergySuggestions.map((rec) => (
+                            <div
+                              key={rec.pokemon.id}
+                              className="flex flex-col items-center p-2.5 rounded-lg bg-card/70 border border-border/50 hover:border-accent/60 transition-all gap-1.5"
+                            >
+                              <span className="font-pixel text-[6.5px] px-1.5 py-0.5 rounded bg-pixel-green/20 text-pixel-green border border-pixel-green/40">
+                                {rec.synergyPercent}% {t("team.match")}
+                              </span>
+                              <img
+                                src={shiny ? rec.pokemon.shinySprite : rec.pokemon.sprite}
+                                alt={rec.pokemon.name}
+                                className="w-11 h-11 object-contain"
+                                style={{ imageRendering: "pixelated" }}
+                              />
+                              <span className="font-pixel text-[6.5px] text-foreground capitalize truncate w-full text-center">
+                                {rec.pokemon.name}
+                              </span>
+                              {rec.coveredWeaknesses.length > 0 && (
+                                <span className="font-pixel text-[5px] text-muted-foreground text-center truncate w-full uppercase">
+                                  🛡 {rec.coveredWeaknesses.slice(0, 2).join(", ")}
+                                </span>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => addToTeam(rec.pokemon.id)}
+                                className="w-full font-pixel text-[6px] py-1 rounded bg-accent/20 border border-accent/50 text-accent hover:bg-accent/30 flex items-center justify-center gap-1"
+                              >
+                                <Plus className="w-2.5 h-2.5" />
+                                {t("team.add")}
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </div>
 
-                  {/* Right - Analysis & Share */}
-                  <div className="space-y-5 lg:border-l lg:border-border/30 lg:pl-6">
+                  {/* Right - Analysis, Battle & Share */}
+                  <div className="space-y-4 lg:border-l lg:border-border/30 lg:pl-6">
                     <div>
-                      <h3 className="font-pixel text-[9px] text-muted-foreground mb-3">DEFENSIVE COVERAGE</h3>
-                      
+                      <h3 className="font-pixel text-[9px] text-muted-foreground mb-3">
+                        {t("team.coverage")}
+                      </h3>
+
                       {/* Weaknesses */}
                       <div className="space-y-2 mb-3">
                         <div className="flex items-center gap-1.5 text-destructive font-pixel text-[7px]">
                           <ShieldAlert className="w-3.5 h-3.5" />
-                          <span>WEAK AGAINST:</span>
+                          <span>{t("team.weak_against")}</span>
                         </div>
                         <div className="flex flex-wrap gap-1.5">
-                          {defensiveAnalysis.weaknesses.length > 0 ? (
-                            defensiveAnalysis.weaknesses.map(([type, score]) => (
+                          {weaknesses.length > 0 ? (
+                            weaknesses.map(([type, score]) => (
                               <span
                                 key={type}
                                 className="font-pixel text-[6px] px-2 py-1 rounded border capitalize"
@@ -216,20 +346,22 @@ export default function TeamBuilder({ pokemonList }: TeamBuilderProps) {
                               </span>
                             ))
                           ) : (
-                            <span className="text-[8px] text-muted-foreground font-pixel">None</span>
+                            <span className="text-[8px] text-muted-foreground font-pixel">
+                              {t("team.none")}
+                            </span>
                           )}
                         </div>
                       </div>
 
                       {/* Resistances */}
-                      <div className="space-y-2">
+                      <div className="space-y-2 mb-3">
                         <div className="flex items-center gap-1.5 text-pixel-green font-pixel text-[7px]">
                           <ShieldCheck className="w-3.5 h-3.5" />
-                          <span>RESISTANT TO:</span>
+                          <span>{t("team.resistant_to")}</span>
                         </div>
                         <div className="flex flex-wrap gap-1.5">
-                          {defensiveAnalysis.resistances.length > 0 ? (
-                            defensiveAnalysis.resistances.map(([type, score]) => (
+                          {resistances.length > 0 ? (
+                            resistances.map(([type, score]) => (
                               <span
                                 key={type}
                                 className="font-pixel text-[6px] px-2 py-1 rounded border capitalize"
@@ -244,41 +376,72 @@ export default function TeamBuilder({ pokemonList }: TeamBuilderProps) {
                               </span>
                             ))
                           ) : (
-                            <span className="text-[8px] text-muted-foreground font-pixel">None</span>
+                            <span className="text-[8px] text-muted-foreground font-pixel">
+                              {t("team.none")}
+                            </span>
                           )}
                         </div>
                       </div>
+
+                      {/* Offensive Gaps */}
+                      {offensive.uncovered.length > 0 && (
+                        <div className="space-y-1.5">
+                          <span className="font-pixel text-[6.5px] text-secondary block">
+                            {t("team.uncovered_types")}:
+                          </span>
+                          <div className="flex flex-wrap gap-1">
+                            {offensive.uncovered.slice(0, 6).map((type) => (
+                              <span
+                                key={type}
+                                className="font-pixel text-[5.5px] px-1.5 py-0.5 rounded border border-border/60 bg-muted/20 text-muted-foreground capitalize"
+                              >
+                                {type}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
                     </div>
 
-                    {/* Actions & Sharing */}
-                    <div className="border-t border-border/30 pt-4 space-y-3">
+                    {/* Actions, Battle & Sharing */}
+                    <div className="border-t border-border/30 pt-4 space-y-2.5">
+                      <button
+                        type="button"
+                        onClick={() => navigate(`/battle`)}
+                        className="w-full flex items-center justify-center gap-2 px-3 min-h-[42px] bg-accent/20 border border-accent/60 text-accent font-pixel text-[7.5px] rounded-lg hover:bg-accent/30 transition-colors"
+                      >
+                        <Swords className="w-4 h-4" />
+                        <span>{t("team.ghost_duel")}</span>
+                      </button>
+
                       <div className="flex gap-2">
                         <button
                           onClick={handleCopyLink}
-                          className="flex-1 flex items-center justify-center gap-1.5 px-3 min-h-[44px] bg-primary text-primary-foreground font-pixel text-[7px] rounded-lg hover:scale-[1.02] transition-transform"
+                          className="flex-1 flex items-center justify-center gap-1.5 px-3 min-h-[40px] bg-primary text-primary-foreground font-pixel text-[7px] rounded-lg hover:scale-[1.02] transition-transform"
                         >
                           <Share2 className="w-3.5 h-3.5" />
-                          <span>SHARE LINK</span>
+                          <span>{t("team.share_link")}</span>
                         </button>
                         <button
                           onClick={() => setShowQR(!showQR)}
-                          className={`px-3 min-h-[44px] rounded-lg border font-pixel text-[7px] flex items-center justify-center gap-1.5 transition-colors ${
-                            showQR ? "bg-accent/20 border-accent/60 text-accent" : "bg-muted/30 border-border text-foreground hover:bg-muted"
+                          className={`px-3 min-h-[40px] rounded-lg border font-pixel text-[7px] flex items-center justify-center gap-1.5 transition-colors ${
+                            showQR
+                              ? "bg-accent/20 border-accent/60 text-accent"
+                              : "bg-muted/30 border-border text-foreground hover:bg-muted"
                           }`}
                         >
                           <QrCode className="w-3.5 h-3.5" />
-                          <span>QR CODE</span>
+                          <span>{t("team.qr_code")}</span>
                         </button>
                         <button
                           onClick={clearTeam}
                           title="Clear whole team"
-                          className="px-3 min-h-[44px] flex items-center justify-center rounded-lg bg-destructive/10 border border-destructive/30 hover:bg-destructive/20 text-destructive"
+                          className="px-3 min-h-[40px] flex items-center justify-center rounded-lg bg-destructive/10 border border-destructive/30 hover:bg-destructive/20 text-destructive"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
                       </div>
 
-                      {/* QR Display */}
                       {showQR && (
                         <motion.div
                           className="p-3 bg-white rounded-lg flex flex-col items-center justify-center gap-2 max-w-[150px] mx-auto"
@@ -286,7 +449,9 @@ export default function TeamBuilder({ pokemonList }: TeamBuilderProps) {
                           animate={{ opacity: 1, scale: 1 }}
                         >
                           <QRCode value={shareUrl} size={90} />
-                          <span className="text-[5px] font-pixel text-slate-800">SCAN TO LOAD TEAM</span>
+                          <span className="text-[5px] font-pixel text-slate-800">
+                            {t("team.scan_load")}
+                          </span>
                         </motion.div>
                       )}
                     </div>

@@ -19,6 +19,9 @@ export default defineConfig(({ mode }) => ({
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.ico'],
+      workbox: {
+        maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+      },
       manifest: {
         name: 'Retro Pokédex',
         short_name: 'Pokédex',
@@ -39,6 +42,22 @@ export default defineConfig(({ mode }) => ({
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),
+    },
+  },
+  build: {
+    chunkSizeWarningLimit: 650,
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          "vendor-react": ["react", "react-dom", "react-router-dom"],
+          "vendor-firebase-app": ["firebase/app"],
+          "vendor-firebase-auth": ["firebase/auth"],
+          "vendor-firebase-firestore": ["firebase/firestore"],
+          "vendor-motion": ["framer-motion"],
+          "vendor-three": ["three"],
+          "vendor-ui": ["lucide-react", "@tanstack/react-query", "i18next", "react-i18next"],
+        },
+      },
     },
   },
 }));

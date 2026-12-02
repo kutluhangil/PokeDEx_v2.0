@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 520" width="1600" height="520" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="cmdBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#090d1a" />
+      <stop offset="50%" stop-color="#0f172a" />
+      <stop offset="100%" stop-color="#171024" />
+    </linearGradient>
+    <radialGradient id="redPulse" cx="22%" cy="50%" r="48%">
+      <stop offset="0%" stop-color="#ef4444" stop-opacity="0.34" />
+      <stop offset="60%" stop-color="#ef4444" stop-opacity="0.06" />
+      <stop offset="100%" stop-color="#090d1a" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="cyanPulse" cx="78%" cy="42%" r="50%">
+      <stop offset="0%" stop-color="#06b6d4" stop-opacity="0.35" />
+      <stop offset="55%" stop-color="#3b82f6" stop-opacity="0.1" />
+      <stop offset="100%" stop-color="#090d1a" stop-opacity="0" />
+    </radialGradient>
+    <pattern id="hexGrid" width="60" height="52" patternUnits="userSpaceOnUse">
+      <polygon points="30,2 58,15 58,39 30,50 2,39 2,15" fill="none" stroke="#38bdf8" stroke-width="0.7" stroke-opacity="0.14" />
+    </pattern>
+  </defs>
+
+  <rect width="1600" height="520" fill="url(#cmdBg)" />
+  <rect width="1600" height="520" fill="url(#hexGrid)" />
+  <rect width="1600" height="520" fill="url(#redPulse)" />
+  <rect width="1600" height="520" fill="url(#cyanPulse)" />
+
+  <!-- Waveforms Across Horizon -->
+  <path d="M 0 360 Q 220 270 460 350 T 940 310 T 1600 340" fill="none" stroke="#06b6d4" stroke-width="2" stroke-opacity="0.4" />
+  <path d="M 0 390 Q 300 450 620 340 T 1180 390 T 1600 320" fill="none" stroke="#ef4444" stroke-width="1.8" stroke-opacity="0.35" />
+
+  <!-- Right Side Optical Pokédex Core -->
+  <g transform="translate(1240, 260)">
+    <circle r="210" fill="none" stroke="#06b6d4" stroke-width="1.5" stroke-opacity="0.3" stroke-dasharray="14 8" />
+    <circle r="165" fill="none" stroke="#ef4444" stroke-width="2" stroke-opacity="0.4" stroke-dasharray="44 16" />
+    <circle r="122" fill="#0f172a" fill-opacity="0.65" stroke="#38bdf8" stroke-width="2.5" stroke-opacity="0.7" />
+    <circle r="70" fill="#06b6d4" fill-opacity="0.22" stroke="#bae6fd" stroke-width="2" stroke-opacity="0.8" />
+    <circle cx="-18" cy="-18" r="16" fill="#ffffff" fill-opacity="0.55" />
+    <line x1="-240" y1="0" x2="-122" y2="0" stroke="#38bdf8" stroke-width="2" stroke-opacity="0.45" />
+    <line x1="122" y1="0" x2="240" y2="0" stroke="#38bdf8" stroke-width="2" stroke-opacity="0.45" />
+  </g>
+
+  <!-- Left Subtle Pokéball Emblem -->
+  <g transform="translate(260, 260)" opacity="0.45">
+    <circle r="165" fill="none" stroke="#ef4444" stroke-width="1.8" stroke-opacity="0.45" />
+    <line x1="-165" y1="0" x2="-46" y2="0" stroke="#ef4444" stroke-width="3" stroke-opacity="0.45" />
+    <line x1="46" y1="0" x2="165" y2="0" stroke="#ef4444" stroke-width="3" stroke-opacity="0.45" />
+    <circle r="46" fill="none" stroke="#facc15" stroke-width="2" stroke-opacity="0.55" />
+  </g>
+
+  <!-- HUD Scanlines & Stars -->
+  <g fill="#e0f2fe" fill-opacity="0.65">
+    <circle cx="520" cy="88" r="1.5" />
+    <circle cx="710" cy="142" r="2" />
+    <circle cx="940" cy="76" r="1.5" />
+    <circle cx="1060" cy="420" r="2" />
+    <circle cx="630" cy="410" r="1.5" />
+  </g>
+</svg>

@@ -1,10 +1,12 @@
 import { useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { Sparkles } from "lucide-react";
+import { Sparkles, Plus, Check, Crown } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { type PokemonBasic, getTypeColor, getTypeGradient } from "@/lib/pokemon";
 import TypePixelIcon from "@/components/ui/TypePixelIcon";
 import { useSettings } from "@/contexts/SettingsContext";
+import { useTeam } from "@/contexts/TeamContext";
 import { setDynamicTheme, resetDynamicTheme } from "@/lib/dynamicTheme";
 
 interface PokemonCardProps {
@@ -16,6 +18,8 @@ interface PokemonCardProps {
 
 const PokemonCard = ({ pokemon, onClick, variant = "grid", index = 0 }: PokemonCardProps) => {
   const navigate = useNavigate();
+  const { t } = useTranslation();
+  const { isAdded, addToTeam, removeFromTeam } = useTeam();
   const cardRef = useRef<HTMLDivElement>(null);
   const [rotateX, setRotateX] = useState(0);
   const [rotateY, setRotateY] = useState(0);
@@ -47,22 +51,39 @@ const PokemonCard = ({ pokemon, onClick, variant = "grid", index = 0 }: PokemonC
     cardRef.current.style.setProperty("--mouse-y", `${percentY}%`);
   };
 
+  const isModalOpen = () =>
+    typeof document !== "undefined" && Boolean(document.querySelector('[data-modal-open="true"]'));
+
   const handleMouseEnter = () => {
     setIsHovered(true);
-    setDynamicTheme(pokemon.types);
+    if (!isModalOpen()) {
+      setDynamicTheme(pokemon.types);
+    }
   };
 
   const handleMouseLeave = () => {
     setRotateX(0);
     setRotateY(0);
     setIsHovered(false);
-    resetDynamicTheme();
+    if (!isModalOpen()) {
+      resetDynamicTheme();
+    }
   };
 
   const { shiny } = useSettings();
+  const inTeam = isAdded(pokemon.id);
   const isHero = variant === "hero";
   const primaryType = pokemon.types[0];
   const typeColor = getTypeColor(primaryType);
+
+  const toggleTeam = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (inTeam) {
+      removeFromTeam(pokemon.id);
+    } else {
+      addToTeam(pokemon.id);
+    }
+  };
 
   const heroImg = shiny ? pokemon.shinyOfficialArtwork : pokemon.officialArtwork;
   const gridImg = shiny
@@ -117,10 +138,51 @@ const PokemonCard = ({ pokemon, onClick, variant = "grid", index = 0 }: PokemonC
 
         {/* Content */}
         <div className="relative z-10 flex flex-col items-center justify-center h-full p-4">
+          {/* Rarity indicator (top-left) */}
+          {(pokemon.isLegendary || pokemon.isMythical) && (
+            <span
+              title={pokemon.isLegendary ? t("card.legendary") : t("card.mythical")}
+              className={`absolute top-2.5 left-2.5 inline-flex items-center justify-center w-6 h-6 rounded-full border ${
+                pokemon.isLegendary
+                  ? "border-secondary/60 bg-secondary/15 text-secondary"
+                  : "border-accent/60 bg-accent/15 text-accent"
+              }`}
+            >
+              {pokemon.isLegendary ? (
+                <Crown className="w-3 h-3" />
+              ) : (
+                <Sparkles className="w-3 h-3" />
+              )}
+            </span>
+          )}
+
+          {/* Quick Team Toggle (top-right) */}
+          <button
+            type="button"
+            onClick={toggleTeam}
+            title={inTeam ? t("card.in_team") : t("card.add_team")}
+            aria-label={inTeam ? t("card.in_team") : t("card.add_team")}
+            className={`absolute top-2 right-2 z-20 w-7 h-7 rounded-full border flex items-center justify-center transition-all ${
+              inTeam
+                ? "border-pixel-green/70 bg-pixel-green/25 text-pixel-green opacity-100"
+                : "border-border/60 bg-background/60 text-muted-foreground hover:text-foreground hover:border-primary/60 opacity-85 sm:opacity-0 sm:group-hover:opacity-100"
+            }`}
+          >
+            {inTeam ? <Check className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
+          </button>
+
           {/* ID */}
-          <span className="font-pixel text-[10px] text-muted-foreground mb-2">
-            #{String(pokemon.id).padStart(3, "0")}
-          </span>
+          <div className="flex items-center gap-1.5 mb-2">
+            <span className="font-pixel text-[10px] text-muted-foreground">
+              #{String(pokemon.id).padStart(3, "0")}
+            </span>
+            {shiny && (
+              <Sparkles
+                className="w-3.5 h-3.5 text-secondary animate-pulse"
+                style={{ filter: "drop-shadow(0 0 6px hsl(47 100% 55%))" }}
+              />
+            )}
+          </div>
 
           {/* Sprite */}
           <motion.img
@@ -138,13 +200,6 @@ const PokemonCard = ({ pokemon, onClick, variant = "grid", index = 0 }: PokemonC
             animate={isHovered ? { y: -5 } : { y: 0 }}
             loading="lazy"
           />
-
-          {shiny && (
-            <Sparkles
-              className="absolute top-3 right-3 w-4 h-4 text-secondary animate-pulse"
-              style={{ filter: "drop-shadow(0 0 6px hsl(47 100% 55%))" }}
-            />
-          )}
 
           {/* Name */}
           <h3

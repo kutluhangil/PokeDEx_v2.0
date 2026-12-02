@@ -1,11 +1,15 @@
 import { createContext, useContext, useEffect, useState, ReactNode } from "react";
 import { resetDynamicTheme } from "@/lib/dynamicTheme";
 
-type Theme = "neon" | "ultra-retro";
+export type Theme = "neon" | "light" | "ultra-retro";
+
+const VALID_THEMES = new Set<Theme>(["neon", "light", "ultra-retro"]);
+const THEME_CYCLE: Theme[] = ["neon", "light", "ultra-retro"];
 
 interface SettingsContextValue {
   theme: Theme;
   setTheme: (t: Theme) => void;
+  cycleTheme: () => void;
   shiny: boolean;
   setShiny: (s: boolean) => void;
   crt: boolean;
@@ -16,7 +20,8 @@ const SettingsContext = createContext<SettingsContextValue | undefined>(undefine
 
 export const SettingsProvider = ({ children }: { children: ReactNode }) => {
   const [theme, setThemeState] = useState<Theme>(() => {
-    return (localStorage.getItem("pokedex-theme") as Theme) || "neon";
+    const saved = localStorage.getItem("pokedex-theme");
+    return saved && VALID_THEMES.has(saved as Theme) ? (saved as Theme) : "neon";
   });
   const [shiny, setShinyState] = useState<boolean>(() => {
     return localStorage.getItem("pokedex-shiny") === "true";
@@ -27,6 +32,7 @@ export const SettingsProvider = ({ children }: { children: ReactNode }) => {
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
+    document.documentElement.style.colorScheme = theme === "light" ? "light" : "dark";
     localStorage.setItem("pokedex-theme", theme);
     resetDynamicTheme();
   }, [theme]);
@@ -44,11 +50,23 @@ export const SettingsProvider = ({ children }: { children: ReactNode }) => {
     }
   }, [crt]);
 
+  const setTheme = (next: Theme) => {
+    setThemeState(VALID_THEMES.has(next) ? next : "neon");
+  };
+
+  const cycleTheme = () => {
+    setThemeState((prev) => {
+      const idx = THEME_CYCLE.indexOf(prev);
+      return THEME_CYCLE[(idx + 1) % THEME_CYCLE.length];
+    });
+  };
+
   return (
     <SettingsContext.Provider
       value={{
         theme,
-        setTheme: setThemeState,
+        setTheme,
+        cycleTheme,
         shiny,
         setShiny: setShinyState,
         crt,

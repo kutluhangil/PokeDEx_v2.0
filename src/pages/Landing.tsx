@@ -1,121 +1,86 @@
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
-import { motion, useScroll, useTransform, useMotionValue, useSpring, useInView, animate } from "framer-motion";
-import { ArrowRight, Sparkles, Zap, Search, Trophy, QrCode, Palette, Shuffle } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import {
+  motion,
+  useMotionValue,
+  useSpring,
+  useTransform,
+  useInView,
+  animate,
+} from "framer-motion";
+import {
+  ArrowRight,
+  Sparkles,
+  Swords,
+  AudioWaveform,
+  Cpu,
+  Trophy,
+  Dna,
+  Shuffle,
+  Languages,
+  Palette,
+  Gamepad2,
+} from "lucide-react";
+import { useTranslation } from "react-i18next";
+import { useSettings } from "@/contexts/SettingsContext";
+import { MAX_POKEMON_ID } from "@/lib/pokemon";
 import PixelParticles from "@/components/PixelParticles";
-import TypeShowcase from "@/components/landing/TypeShowcase";
+import Pokedex3DViewer from "@/components/landing/Pokedex3DViewer";
 import GenerationTimeline from "@/components/landing/GenerationTimeline";
-import TrendingNow from "@/components/landing/TrendingNow";
+import TypeShowcase from "@/components/landing/TypeShowcase";
+import PokemonFooter from "@/components/landing/PokemonFooter";
 import AudioToggle from "@/components/landing/AudioToggle";
 import KonamiEgg from "@/components/landing/KonamiEgg";
-import FooterBadges from "@/components/landing/FooterBadges";
 
-// Animated count-up that triggers when scrolled into view
-const CountUp = ({
-  to,
-  suffix = "",
-  duration = 2,
-  fallback,
-}: {
-  to: number;
-  suffix?: string;
-  duration?: number;
-  fallback?: string;
-}) => {
+const FEATURE_COLORS = {
+  primary: {
+    glow: "bg-primary",
+    box: "bg-primary/20 border-primary/40",
+    icon: "text-primary",
+    border: "hover:border-primary/55",
+    link: "text-primary",
+  },
+  secondary: {
+    glow: "bg-secondary",
+    box: "bg-secondary/20 border-secondary/40",
+    icon: "text-secondary",
+    border: "hover:border-secondary/55",
+    link: "text-secondary",
+  },
+  accent: {
+    glow: "bg-accent",
+    box: "bg-accent/20 border-accent/40",
+    icon: "text-accent",
+    border: "hover:border-accent/55",
+    link: "text-accent",
+  },
+} as const;
+
+const QUICK_JUMP_MONS = [
+  { id: 25, name: "Pikachu" },
+  { id: 6, name: "Charizard" },
+  { id: 150, name: "Mewtwo" },
+  { id: 384, name: "Rayquaza" },
+];
+
+const CountUp = ({ to, duration = 1.6 }: { to: number; duration?: number }) => {
   const ref = useRef<HTMLSpanElement>(null);
-  const inView = useInView(ref, { once: true, margin: "-50px" });
+  const inView = useInView(ref, { once: true, margin: "-20px" });
   const [val, setVal] = useState(0);
 
   useEffect(() => {
-    if (!inView || fallback) return;
+    if (!inView) return;
     const controls = animate(0, to, {
       duration,
       ease: "easeOut",
       onUpdate: (v) => setVal(Math.floor(v)),
     });
     return () => controls.stop();
-  }, [inView, to, duration, fallback]);
+  }, [inView, to, duration]);
 
-  return (
-    <span ref={ref}>
-      {fallback ?? `${val.toLocaleString()}${suffix}`}
-    </span>
-  );
+  return <span ref={ref}>{val.toLocaleString()}</span>;
 };
 
-// Cinematic parallax showcase — legendary/iconic Pokémon sprites at varied depths
-const SHOWCASE = [
-  { id: 150, left: "6%",  top: "18%", size: 200, depth: 60, delay: 0.1, float: 5 }, // Mewtwo
-  { id: 6,   left: "82%", top: "14%", size: 180, depth: 50, delay: 0.3, float: 6 }, // Charizard
-  { id: 249, left: "12%", top: "62%", size: 220, depth: 70, delay: 0.5, float: 7 }, // Lugia
-  { id: 384, left: "78%", top: "58%", size: 200, depth: 55, delay: 0.7, float: 5 }, // Rayquaza
-  { id: 25,  left: "44%", top: "8%",  size: 110, depth: 35, delay: 0.9, float: 4 }, // Pikachu
-  { id: 448, left: "48%", top: "78%", size: 130, depth: 40, delay: 1.1, float: 5 }, // Lucario
-  { id: 94,  left: "26%", top: "32%", size: 90,  depth: 25, delay: 1.3, float: 4 }, // Gengar
-  { id: 130, left: "70%", top: "36%", size: 100, depth: 30, delay: 1.5, float: 4 }, // Gyarados
-] as const;
-
-const spriteUrl = (id: number) =>
-  `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/${id}.png`;
-
-const ParallaxSprite = ({
-  id,
-  left,
-  top,
-  size,
-  depth,
-  delay,
-  float,
-  mx,
-  my,
-}: {
-  id: number;
-  left: string;
-  top: string;
-  size: number;
-  depth: number;
-  delay: number;
-  float: number;
-  mx: ReturnType<typeof useMotionValue<number>>;
-  my: ReturnType<typeof useMotionValue<number>>;
-}) => {
-  const tx = useSpring(useTransform(mx, [-1, 1], [-depth, depth]), { stiffness: 60, damping: 20 });
-  const ty = useSpring(useTransform(my, [-1, 1], [-depth, depth]), { stiffness: 60, damping: 20 });
-
-  return (
-    <motion.div
-      className="absolute pointer-events-none select-none"
-      style={{ left, top, width: size, height: size, x: tx, y: ty }}
-      initial={{ opacity: 0, scale: 0.6 }}
-      animate={{ opacity: 1, scale: 1 }}
-      transition={{ duration: 1, delay, ease: "easeOut" }}
-    >
-      <motion.div
-        className="relative w-full h-full"
-        animate={{ y: [0, -12, 0] }}
-        transition={{ duration: float, repeat: Infinity, ease: "easeInOut", delay }}
-      >
-        <img
-          src={spriteUrl(id)}
-          alt=""
-          loading="lazy"
-          draggable={false}
-          className="w-full h-full object-contain drop-shadow-[0_0_30px_hsl(var(--primary)/0.45)]"
-          style={{ imageRendering: "auto" }}
-        />
-        <div
-          className="absolute inset-0 -z-10 rounded-full blur-3xl bg-primary/20"
-          style={{ filter: "blur(40px)" }}
-        />
-      </motion.div>
-    </motion.div>
-  );
-};
-
-const TITLE = "POKEDEX";
-const TAGLINE = "A retro-futuristic Pokédex experience.";
-
-// 3D tilt card
 const TiltCard = ({
   children,
   className = "",
@@ -126,8 +91,8 @@ const TiltCard = ({
   const ref = useRef<HTMLDivElement>(null);
   const x = useMotionValue(0);
   const y = useMotionValue(0);
-  const rx = useSpring(useTransform(y, [-50, 50], [10, -10]), { stiffness: 200, damping: 20 });
-  const ry = useSpring(useTransform(x, [-50, 50], [-10, 10]), { stiffness: 200, damping: 20 });
+  const rx = useSpring(useTransform(y, [-50, 50], [8, -8]), { stiffness: 220, damping: 22 });
+  const ry = useSpring(useTransform(x, [-50, 50], [-8, 8]), { stiffness: 220, damping: 22 });
 
   const onMove = (e: React.MouseEvent) => {
     if (!ref.current) return;
@@ -153,432 +118,339 @@ const TiltCard = ({
   );
 };
 
-const FloatingPokeball = ({
-  delay = 0,
-  size = 60,
-  left = "10%",
-  top = "20%",
-  color = "primary",
-}: {
-  delay?: number;
-  size?: number;
-  left?: string;
-  top?: string;
-  color?: "primary" | "secondary" | "accent";
-}) => (
-  <motion.div
-    className="absolute pointer-events-none"
-    style={{ left, top, width: size, height: size }}
-    initial={{ opacity: 0, scale: 0 }}
-    animate={{ opacity: 1, scale: 1, y: [0, -20, 0], rotate: [0, 360] }}
-    transition={{
-      opacity: { duration: 1, delay },
-      scale: { duration: 0.8, delay },
-      y: { duration: 4, delay, repeat: Infinity, ease: "easeInOut" },
-      rotate: { duration: 12, delay, repeat: Infinity, ease: "linear" },
-    }}
-  >
-    <div className="relative w-full h-full">
-      <div className={`absolute inset-0 rounded-full border-4 border-${color}`} />
-      <div className={`absolute top-0 left-0 right-0 h-1/2 bg-${color} rounded-t-full`} />
-      <div className="absolute bottom-0 left-0 right-0 h-1/2 bg-muted rounded-b-full" />
-      <div className="absolute top-1/2 left-0 right-0 h-[3px] bg-background -translate-y-1/2" />
-      <div
-        className={`absolute top-1/2 left-1/2 bg-background rounded-full -translate-x-1/2 -translate-y-1/2 border-2 border-${color}`}
-        style={{ width: size * 0.28, height: size * 0.28 }}
-      />
-      <div
-        className={`absolute inset-0 rounded-full blur-xl bg-${color} opacity-40 -z-10`}
-      />
-    </div>
-  </motion.div>
-);
-
 const Landing = () => {
-  const [typed, setTyped] = useState(0);
-  const heroRef = useRef<HTMLDivElement>(null);
-  const { scrollYProgress } = useScroll({ target: heroRef, offset: ["start start", "end start"] });
-  const heroY = useTransform(scrollYProgress, [0, 1], [0, 200]);
-  const heroOpacity = useTransform(scrollYProgress, [0, 1], [1, 0]);
+  const { t, i18n } = useTranslation();
+  const { theme, cycleTheme } = useSettings();
+  const navigate = useNavigate();
 
-  // Global mouse parallax (-1..1)
-  const mx = useMotionValue(0);
-  const my = useMotionValue(0);
-  useEffect(() => {
-    const onMove = (e: MouseEvent) => {
-      mx.set((e.clientX / window.innerWidth) * 2 - 1);
-      my.set((e.clientY / window.innerHeight) * 2 - 1);
-    };
-    window.addEventListener("mousemove", onMove);
-    return () => window.removeEventListener("mousemove", onMove);
-  }, [mx, my]);
+  const currentLang = (i18n.resolvedLanguage || i18n.language || "en").startsWith("tr")
+    ? "tr"
+    : "en";
+  const toggleLanguage = () => i18n.changeLanguage(currentLang === "tr" ? "en" : "tr");
+  const themeLabel =
+    theme === "light" ? t("app.light") : theme === "ultra-retro" ? t("app.retro") : t("app.neon");
 
-  useEffect(() => {
-    const timers: NodeJS.Timeout[] = [];
-    for (let i = 0; i <= TITLE.length; i++) {
-      timers.push(setTimeout(() => setTyped(i), 400 + i * 120));
-    }
-    return () => timers.forEach(clearTimeout);
-  }, []);
+  const triggerRandomEncounter = () => {
+    const randomId = Math.floor(Math.random() * MAX_POKEMON_ID) + 1;
+    navigate(`/pokemon/${randomId}`);
+  };
 
   const features = [
     {
-      icon: Search,
-      title: "ALL GENERATIONS",
-      desc: "Browse every Pokémon ever discovered, with live data from PokéAPI.",
-      color: "primary",
+      icon: Sparkles,
+      title: t("landing.feat1_title"),
+      desc: t("landing.feat1_desc"),
+      color: "secondary" as const,
+      to: "/pokemon/6",
     },
     {
-      icon: Sparkles,
-      title: "SHINY MODE",
-      desc: "Toggle alternate palettes and uncover rare shiny variants on demand.",
-      color: "secondary",
+      icon: Swords,
+      title: t("landing.feat2_title"),
+      desc: t("landing.feat2_desc"),
+      color: "primary" as const,
+      to: "/battle",
+    },
+    {
+      icon: AudioWaveform,
+      title: t("landing.feat3_title"),
+      desc: t("landing.feat3_desc"),
+      color: "accent" as const,
+      to: "/pokemon/25",
+    },
+    {
+      icon: Cpu,
+      title: t("landing.feat4_title"),
+      desc: t("landing.feat4_desc"),
+      color: "primary" as const,
+      to: "/explore#team",
     },
     {
       icon: Trophy,
-      title: "LIVE LEADERBOARD",
-      desc: "Track the most viewed Pokémon — no login required.",
-      color: "accent",
+      title: t("landing.feat5_title"),
+      desc: t("landing.feat5_desc"),
+      color: "secondary" as const,
+      to: "/quiz",
     },
     {
-      icon: QrCode,
-      title: "DEEP LINKS & QR",
-      desc: "Share any Pokémon with a scannable QR code or copyable URL.",
-      color: "primary",
+      icon: Dna,
+      title: t("landing.feat6_title"),
+      desc: t("landing.feat6_desc"),
+      color: "accent" as const,
+      to: "/pokemon/150",
     },
-    {
-      icon: Palette,
-      title: "ULTRA RETRO",
-      desc: "Switch into a monochrome GameBoy-inspired theme with a single tap.",
-      color: "secondary",
-    },
-    {
-      icon: Zap,
-      title: "RANDOM ENCOUNTER",
-      desc: "Surprise yourself — jump to a random Pokémon with one click.",
-      color: "accent",
-    },
-  ] as const;
+  ];
 
   return (
     <div className="min-h-screen bg-background relative overflow-x-hidden">
       <PixelParticles />
-      <div className="fixed inset-0 pixel-grid-bg opacity-[0.07] pointer-events-none z-0" />
+      <div className="fixed inset-0 pixel-grid-bg opacity-[0.06] pointer-events-none z-0" />
 
-      {/* Top nav */}
-      <header className="fixed top-0 left-0 right-0 z-40 backdrop-blur-md bg-background/60 border-b border-border/40">
-        <div className="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
-          <Link to="/" className="font-pixel text-sm text-primary text-glow-red">
-            POKEDEX
+      {/* Top Navigation — Pokédex Unit Header */}
+      <header className="sticky top-0 left-0 right-0 z-40 backdrop-blur-md bg-background/80 border-b border-border/50">
+        <div className="max-w-7xl mx-auto px-4 md:px-6 py-3 flex items-center justify-between gap-2">
+          <Link to="/" aria-label="Home" className="flex items-center gap-2 shrink-0 group">
+            <span className="flex h-6 w-6 items-center justify-center rounded-full border-2 border-white/85 bg-cyan-400 shadow-[0_0_14px_rgba(34,211,238,0.85)] group-hover:scale-105 transition-transform">
+              <span className="w-2 h-2 rounded-full bg-white -translate-x-0.5 -translate-y-0.5" />
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-full bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.8)]" />
+              <span className="w-2.5 h-2.5 rounded-full bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.8)]" />
+              <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]" />
+            </span>
           </Link>
-          <div className="flex items-center gap-3">
+
+          <div className="flex items-center gap-1.5 md:gap-2.5 flex-wrap justify-end">
             <Link
-              to="/quiz"
-              className="font-pixel text-[9px] md:text-[10px] px-4 py-2 rounded-md bg-accent/10 border border-accent/40 text-accent hover:bg-accent/25 hover:scale-105 transition-all"
+              to="/battle"
+              className="inline-flex items-center gap-1.5 font-pixel text-[8px] md:text-[9px] px-3 md:px-3.5 py-2 rounded-lg bg-primary/15 border border-primary/50 text-primary hover:bg-primary/25 hover:border-primary shadow-[0_0_12px_hsl(var(--primary)/0.2)] transition-all"
             >
-              🎮 QUIZ
+              <Swords className="w-3.5 h-3.5" />
+              <span>{t("landing.nav_battle")}</span>
             </Link>
             <Link
-              to="/explore"
-              className="font-pixel text-[9px] md:text-[10px] px-4 py-2 rounded-md bg-primary text-primary-foreground hover:scale-105 transition-transform glow-red"
+              to="/quiz"
+              className="inline-flex items-center gap-1.5 font-pixel text-[8px] md:text-[9px] px-3 md:px-3.5 py-2 rounded-lg bg-accent/15 border border-accent/50 text-accent hover:bg-accent/25 hover:border-accent shadow-[0_0_12px_hsl(var(--accent)/0.2)] transition-all"
             >
-              ENTER ▶
+              <Gamepad2 className="w-3.5 h-3.5" />
+              <span>{t("landing.nav_quiz")}</span>
+            </Link>
+            <button
+              type="button"
+              onClick={cycleTheme}
+              title={themeLabel}
+              className={`hidden sm:inline-flex items-center gap-1 font-pixel text-[8px] px-2.5 py-2 rounded-md border transition-colors ${
+                theme === "light"
+                  ? "border-amber-500/60 bg-amber-500/15 text-amber-600"
+                  : "border-border/60 bg-card/40 text-muted-foreground hover:text-foreground hover:border-secondary/60"
+              }`}
+            >
+              <Palette className="w-3 h-3" />
+              <span>{themeLabel}</span>
+            </button>
+            <button
+              type="button"
+              onClick={toggleLanguage}
+              title="TR / EN"
+              className="inline-flex items-center gap-1 font-pixel text-[8px] px-2.5 py-2 rounded-md border border-border/60 bg-card/40 text-muted-foreground hover:text-foreground hover:border-accent/60 transition-colors"
+            >
+              <Languages className="w-3 h-3" />
+              <span>{currentLang.toUpperCase()}</span>
+            </button>
+            <Link
+              to="/explore"
+              className="font-pixel text-[8px] md:text-[9px] px-3 md:px-4 py-2 rounded-md bg-primary text-primary-foreground hover:scale-105 transition-transform glow-red"
+            >
+              {t("landing.nav_enter")}
             </Link>
           </div>
         </div>
       </header>
 
-      {/* HERO */}
-      <section ref={heroRef} className="relative min-h-screen flex items-center justify-center px-6 pt-24 overflow-hidden">
-        {/* Cinematic parallax sprite showcase */}
-        <div className="absolute inset-0 pointer-events-none">
-          {SHOWCASE.map((s) => (
-            <ParallaxSprite key={s.id} {...s} mx={mx} my={my} />
-          ))}
-        </div>
+      {/* HERO SPLIT COMMAND DECK */}
+      <section className="relative overflow-hidden py-10 md:py-16 px-6">
+        {/* Generated Cyber / Silph Daylight Lab Wallpaper Backdrop */}
+        <div
+          aria-hidden
+          className={`absolute inset-0 bg-cover bg-center pointer-events-none transition-all duration-500 ${
+            theme === "light" ? "opacity-85" : "opacity-35"
+          }`}
+          style={{
+            backgroundImage:
+              theme === "light"
+                ? "url('/images/silph-daylight-bg.svg')"
+                : "url('/images/pokedex-lab-bg.jpg')",
+          }}
+        />
+        <div
+          aria-hidden
+          className="absolute inset-0 bg-gradient-to-b from-background/65 via-background/55 to-background pointer-events-none"
+        />
 
-        {/* Glow orbs */}
-        <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-primary/20 rounded-full blur-[120px] pointer-events-none" />
-        <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-accent/20 rounded-full blur-[120px] pointer-events-none" />
+        <div className="relative z-10 max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+          {/* Left Column — Title, Telemetry Counters & Action Bar */}
+          <div className="lg:col-span-6 space-y-6 text-center lg:text-left">
+            <motion.div
+              initial={{ opacity: 0, y: -10 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-border/60 bg-card/60 backdrop-blur-md"
+            >
+              <span className="w-2 h-2 rounded-full bg-pixel-green animate-glow-pulse" />
+              <span className="font-pixel text-[8px] text-muted-foreground tracking-widest">
+                {t("landing.hero_badge")}
+              </span>
+            </motion.div>
 
-        {/* Vignette so center text stays readable */}
-        <div className="absolute inset-0 pointer-events-none bg-[radial-gradient(ellipse_at_center,transparent_0%,hsl(var(--background)/0.55)_45%,hsl(var(--background)/0.92)_85%)]" />
-
-        <motion.div
-          style={{ y: heroY, opacity: heroOpacity }}
-          className="relative z-10 text-center max-w-4xl"
-        >
-          {/* Badge */}
-          <motion.div
-            initial={{ opacity: 0, y: -10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.2 }}
-            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-border/60 bg-card/40 backdrop-blur-md mb-8"
-          >
-            <span className="w-2 h-2 rounded-full bg-pixel-green animate-glow-pulse" />
-            <span className="font-pixel text-[8px] text-muted-foreground tracking-widest">
-              POWERED BY POKÉAPI · ALL 1000+ POKÉMON
-            </span>
-          </motion.div>
-
-          {/* Title */}
-          <h1 className="flex justify-center gap-1 md:gap-2 mb-6 flex-wrap">
-            {TITLE.split("").map((l, i) => (
-              <motion.span
-                key={i}
-                className="font-pixel text-5xl md:text-8xl text-primary"
-                initial={{ opacity: 0, y: 30, scale: 0.8 }}
-                animate={
-                  i < typed
-                    ? { opacity: 1, y: 0, scale: 1 }
-                    : { opacity: 0, y: 30, scale: 0.8 }
-                }
-                transition={{ duration: 0.3, type: "spring", stiffness: 200 }}
+            <motion.div
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.1 }}
+            >
+              <h1
+                className="font-pixel text-4xl sm:text-5xl xl:text-6xl text-primary tracking-wider leading-tight"
                 style={{
                   textShadow:
-                    i < typed
-                      ? "0 0 24px hsl(var(--primary) / 0.7), 0 0 60px hsl(var(--primary) / 0.4)"
-                      : "none",
+                    "0 0 24px hsl(var(--primary) / 0.65), 0 0 60px hsl(var(--primary) / 0.3)",
                 }}
               >
-                {l}
-              </motion.span>
-            ))}
-          </h1>
-
-          {/* Tagline */}
-          <motion.p
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 1.6 }}
-            className="text-lg md:text-2xl text-muted-foreground mb-4 font-body"
-          >
-            {TAGLINE}
-          </motion.p>
-          <motion.p
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 1.9 }}
-            className="font-pixel text-[10px] md:text-xs text-foreground/70 mb-12 max-w-xl mx-auto leading-relaxed"
-          >
-            8-BIT NOSTALGIA × APPLE-CINEMATIC UI
-          </motion.p>
-
-          {/* CTAs */}
-          <motion.div
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 2.1 }}
-            className="flex flex-col sm:flex-row gap-4 justify-center items-center"
-          >
-            <Link
-              to="/explore"
-              className="group relative inline-flex items-center gap-3 px-8 py-4 rounded-lg bg-primary text-primary-foreground font-pixel text-xs glow-red hover:scale-105 transition-transform overflow-hidden"
-            >
-              <span className="relative z-10">START EXPLORING</span>
-              <ArrowRight className="w-4 h-4 relative z-10 group-hover:translate-x-1 transition-transform" />
-              <span className="absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-700" />
-            </Link>
-            <Link
-              to="/explore?filter=all"
-              className="inline-flex items-center gap-2 px-8 py-4 rounded-lg border border-border/70 bg-card/40 backdrop-blur-md text-foreground font-pixel text-xs hover:bg-card/70 hover:border-primary/60 transition-colors"
-            >
-              VIEW POKÉDEX
-            </Link>
-          </motion.div>
-
-          {/* Scroll hint */}
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 2.6 }}
-            className="absolute -bottom-24 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2"
-          >
-            <span className="font-pixel text-[8px] text-muted-foreground tracking-widest">
-              SCROLL
-            </span>
-            <motion.div
-              animate={{ y: [0, 8, 0] }}
-              transition={{ duration: 1.6, repeat: Infinity }}
-              className="w-[2px] h-8 bg-gradient-to-b from-primary to-transparent"
-            />
-          </motion.div>
-        </motion.div>
-
-        {/* Scanlines */}
-        <div className="absolute inset-0 pointer-events-none scanline-overlay" />
-      </section>
-
-      {/* STATS */}
-      <section className="relative z-10 py-24 px-6">
-        <div className="max-w-5xl mx-auto grid grid-cols-2 md:grid-cols-4 gap-6">
-          {[
-            { to: 1000, suffix: "+", l: "POKÉMON" },
-            { to: 9, suffix: "", l: "GENERATIONS" },
-            { to: 18, suffix: "", l: "TYPES" },
-            { to: 0, suffix: "", l: "POSSIBILITIES", fallback: "∞" },
-          ].map((s, i) => (
-            <motion.div
-              key={s.l}
-              initial={{ opacity: 0, y: 30 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, margin: "-50px" }}
-              transition={{ delay: i * 0.1 }}
-              className="glass-card p-6 text-center"
-            >
-              <div className="font-pixel text-2xl md:text-3xl text-primary text-glow-red mb-2">
-                <CountUp to={s.to} suffix={s.suffix} fallback={s.fallback} />
-              </div>
-              <div className="font-pixel text-[9px] text-muted-foreground tracking-widest">
-                {s.l}
-              </div>
-            </motion.div>
-          ))}
-        </div>
-      </section>
-
-      {/* FEATURES */}
-      <section className="relative z-10 py-24 px-6">
-        <div className="max-w-7xl mx-auto">
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            className="text-center mb-16"
-          >
-            <h2 className="font-pixel text-2xl md:text-4xl text-foreground mb-4 text-glow-cyan">
-              FEATURES
-            </h2>
-            <p className="text-muted-foreground max-w-2xl mx-auto">
-              Everything you'd want from a modern Pokédex — wrapped in pixel-perfect
-              nostalgia and cinematic motion.
-            </p>
-          </motion.div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {features.map((f, i) => (
-              <motion.div
-                key={f.title}
-                initial={{ opacity: 0, y: 40 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, margin: "-50px" }}
-                transition={{ delay: i * 0.08 }}
-              >
-                <TiltCard className="h-full">
-                  <div className="glass-card p-8 h-full hover:border-primary/40 transition-colors group relative overflow-hidden">
-                    <div
-                      className={`absolute -top-12 -right-12 w-32 h-32 rounded-full blur-3xl opacity-30 group-hover:opacity-60 transition-opacity bg-${f.color}`}
-                    />
-                    <div
-                      className={`relative w-12 h-12 rounded-lg bg-${f.color}/20 border border-${f.color}/40 flex items-center justify-center mb-6`}
-                    >
-                      <f.icon className={`w-5 h-5 text-${f.color}`} />
-                    </div>
-                    <h3 className="font-pixel text-xs mb-3 text-foreground">{f.title}</h3>
-                    <p className="text-sm text-muted-foreground leading-relaxed">{f.desc}</p>
-                  </div>
-                </TiltCard>
-              </motion.div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* TYPE SHOWCASE */}
-      <TypeShowcase />
-
-      {/* GENERATION TIMELINE */}
-      <GenerationTimeline />
-
-      {/* TRENDING NOW */}
-      <TrendingNow />
-
-      {/* CTA */}
-      <section className="relative z-10 py-32 px-6">
-        <motion.div
-          initial={{ opacity: 0, scale: 0.95 }}
-          whileInView={{ opacity: 1, scale: 1 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.6 }}
-          className="max-w-4xl mx-auto relative"
-        >
-          <div className="absolute inset-0 bg-gradient-to-br from-primary/20 via-accent/10 to-secondary/20 blur-3xl" />
-          <div className="relative glass-card p-12 md:p-16 text-center overflow-hidden">
-            <div className="absolute inset-0 pixel-grid-bg opacity-10" />
-            <div className="relative">
-              {/* Pulsing pokéball */}
-              <div className="relative w-24 h-24 mx-auto mb-8">
-                <motion.span
-                  className="absolute inset-0 rounded-full bg-primary/40"
-                  animate={{ scale: [1, 1.6, 1], opacity: [0.6, 0, 0.6] }}
-                  transition={{ duration: 2, repeat: Infinity, ease: "easeOut" }}
-                />
-                <motion.span
-                  className="absolute inset-0 rounded-full bg-primary/30"
-                  animate={{ scale: [1, 1.9, 1], opacity: [0.4, 0, 0.4] }}
-                  transition={{ duration: 2, repeat: Infinity, ease: "easeOut", delay: 0.4 }}
-                />
-                <motion.div
-                  animate={{ rotate: 360 }}
-                  transition={{ duration: 8, repeat: Infinity, ease: "linear" }}
-                  className="absolute inset-2 rounded-full"
-                >
-                  <div className="absolute inset-0 rounded-full border-4 border-primary" />
-                  <div className="absolute top-0 left-0 right-0 h-1/2 bg-primary rounded-t-full" />
-                  <div className="absolute bottom-0 left-0 right-0 h-1/2 bg-muted rounded-b-full" />
-                  <div className="absolute top-1/2 left-0 right-0 h-1 bg-background -translate-y-1/2" />
-                  <div className="absolute top-1/2 left-1/2 w-6 h-6 bg-background rounded-full -translate-x-1/2 -translate-y-1/2 border-2 border-primary" />
-                </motion.div>
-              </div>
-
-              <h2 className="font-pixel text-xl md:text-3xl mb-4 text-glow-yellow">
-                READY, TRAINER?
-              </h2>
-              <p className="text-muted-foreground mb-10 max-w-lg mx-auto">
-                Step inside the Pokédex and start your journey through every region,
-                generation, and creature ever known.
+                {t("landing.hero_title")}
+              </h1>
+              <p className="text-base md:text-xl text-foreground/90 mt-3 font-body font-medium">
+                {t("landing.tagline")}
               </p>
+              <p className="font-pixel text-[9px] md:text-[10px] text-accent mt-2 tracking-widest">
+                {t("landing.subtagline")}
+              </p>
+            </motion.div>
 
-              <div className="flex flex-col sm:flex-row gap-4 items-center justify-center">
-                <Link
-                  to="/explore"
-                  className="inline-flex items-center gap-3 px-10 py-5 rounded-lg bg-primary text-primary-foreground font-pixel text-sm glow-red hover:scale-105 transition-transform"
-                >
-                  ENTER POKÉDEX
-                  <ArrowRight className="w-5 h-5" />
-                </Link>
+            {/* Primary Action Buttons */}
+            <motion.div
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.2 }}
+              className="flex flex-wrap gap-3 justify-center lg:justify-start"
+            >
+              <Link
+                to="/explore"
+                className="group relative inline-flex items-center gap-2.5 px-6 py-3.5 rounded-lg bg-primary text-primary-foreground font-pixel text-[10px] glow-red hover:scale-105 transition-transform overflow-hidden"
+              >
+                <span className="relative z-10">{t("landing.cta_explore")}</span>
+                <ArrowRight className="w-4 h-4 relative z-10 group-hover:translate-x-1 transition-transform" />
+                <span className="absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-700" />
+              </Link>
+              <Link
+                to="/battle"
+                className="inline-flex items-center gap-2 px-5 py-3.5 rounded-lg border border-primary/50 bg-card/60 backdrop-blur-md text-foreground font-pixel text-[10px] hover:bg-primary/15 hover:border-primary transition-colors"
+              >
+                {t("landing.cta_battle")}
+              </Link>
+              <button
+                type="button"
+                onClick={triggerRandomEncounter}
+                title={t("landing.cta_random")}
+                className="inline-flex items-center gap-2 px-4 py-3.5 rounded-lg border border-accent/50 bg-accent/10 backdrop-blur-md text-accent font-pixel text-[10px] hover:bg-accent/20 transition-colors"
+              >
+                <Shuffle className="w-3.5 h-3.5" />
+                <span>{t("app.random")}</span>
+              </button>
+            </motion.div>
 
-                {/* Glitchy secondary CTA */}
+            {/* Quick Jump Chips */}
+            <div className="flex flex-wrap items-center justify-center lg:justify-start gap-2">
+              <span className="font-pixel text-[7px] text-muted-foreground">
+                {t("landing.quick_jump")}
+              </span>
+              {QUICK_JUMP_MONS.map((m) => (
                 <Link
-                  to={`/pokemon/${Math.floor(Math.random() * 1000) + 1}`}
-                  className="group relative inline-flex items-center gap-2 px-8 py-5 rounded-lg border border-accent/60 bg-accent/10 backdrop-blur-md font-pixel text-xs overflow-hidden hover:border-accent transition-colors"
-                  data-text="RANDOM ENCOUNTER"
+                  key={m.id}
+                  to={`/pokemon/${m.id}`}
+                  className="px-2.5 py-1 rounded-full border border-border/60 bg-card/50 hover:border-primary/60 hover:text-primary font-pixel text-[7px] text-muted-foreground transition-colors"
                 >
-                  <Shuffle className="w-4 h-4 text-accent" />
-                  <span className="relative">
-                    <span aria-hidden className="absolute inset-0 text-accent opacity-0 group-hover:opacity-100 animate-[glitch_0.6s_steps(2)_infinite] [transform:translate(2px,-1px)]">
-                      RANDOM ENCOUNTER
-                    </span>
-                    <span aria-hidden className="absolute inset-0 text-primary opacity-0 group-hover:opacity-100 animate-[glitch_0.55s_steps(2)_infinite_reverse] [transform:translate(-2px,1px)]">
-                      RANDOM ENCOUNTER
-                    </span>
-                    <span className="relative">RANDOM ENCOUNTER</span>
-                  </span>
+                  #{String(m.id).padStart(3, "0")} {m.name}
                 </Link>
-              </div>
+              ))}
+            </div>
+
+            {/* 4 Compact Telemetry Counters */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
+              {[
+                { to: MAX_POKEMON_ID, label: t("landing.stat_pokemon") },
+                { to: 9, label: t("landing.stat_gens") },
+                { to: 18, label: t("landing.stat_types") },
+                { to: 10, label: t("landing.stat_tools") },
+              ].map((stat) => (
+                <div key={stat.label} className="glass-card p-3.5 text-center">
+                  <div className="font-pixel text-lg md:text-xl text-primary text-glow-red">
+                    <CountUp to={stat.to} />
+                  </div>
+                  <div className="font-pixel text-[7px] text-muted-foreground tracking-widest mt-1">
+                    {stat.label}
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
-        </motion.div>
+
+          {/* Right Column — Real 3D Pokédex Viewer */}
+          <motion.div
+            initial={{ opacity: 0, scale: 0.96 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ delay: 0.15, duration: 0.45 }}
+            className="lg:col-span-6"
+          >
+            <Pokedex3DViewer />
+          </motion.div>
+        </div>
       </section>
 
-      {/* FOOTER BADGES */}
-      <FooterBadges />
+      {/* MINIMAL GENERATION CARTRIDGE DECK */}
+      <GenerationTimeline />
 
-      <footer className="relative z-10 border-t border-border/40 py-8 text-center">
-        <p className="font-pixel text-[8px] text-muted-foreground">
-          DATA FROM POKEAPI.CO • NOT AFFILIATED WITH NINTENDO
-        </p>
-      </footer>
+      {/* FLAGSHIP LABS (COMPACT 3x2 BENTO) */}
+      <section className="relative z-10 py-12 px-6">
+        <div className="max-w-6xl mx-auto">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-2 mb-8">
+            <div>
+              <h2 className="font-pixel text-xl md:text-2xl text-glow-cyan">
+                {t("landing.features_title")}
+              </h2>
+              <p className="text-sm text-muted-foreground mt-1 max-w-2xl">
+                {t("landing.features_subtitle")}
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {features.map((f, i) => {
+              const colors = FEATURE_COLORS[f.color];
+              return (
+                <motion.div
+                  key={f.to}
+                  initial={{ opacity: 0, y: 20 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true, margin: "-30px" }}
+                  transition={{ delay: i * 0.05 }}
+                >
+                  <Link to={f.to} className="block h-full">
+                    <TiltCard className="h-full">
+                      <div
+                        className={`glass-card p-5 h-full ${colors.border} transition-colors group relative overflow-hidden flex flex-col`}
+                      >
+                        <div
+                          className={`absolute -top-10 -right-10 w-24 h-24 rounded-full blur-2xl opacity-20 group-hover:opacity-50 transition-opacity ${colors.glow}`}
+                        />
+                        <div className="flex items-start justify-between gap-3 mb-3">
+                          <div
+                            className={`relative w-10 h-10 rounded-lg border flex items-center justify-center shrink-0 ${colors.box}`}
+                          >
+                            <f.icon className={`w-4 h-4 ${colors.icon}`} />
+                          </div>
+                          <span
+                            className={`font-pixel text-[7px] ${colors.link} opacity-75 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all pt-1`}
+                          >
+                            {t("landing.feat_open")}
+                          </span>
+                        </div>
+                        <h3 className="font-pixel text-[10px] mb-2 text-foreground leading-relaxed">
+                          {f.title}
+                        </h3>
+                        <p className="text-xs text-muted-foreground leading-relaxed flex-1">
+                          {f.desc}
+                        </p>
+                      </div>
+                    </TiltCard>
+                  </Link>
+                </motion.div>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* COMPACT 18-ELEMENT TYPE INDEX */}
+      <TypeShowcase />
+
+      {/* PREMIUM POKÉMON FOOTER */}
+      <PokemonFooter />
 
       {/* Floating chiptune toggle */}
       <AudioToggle />
@@ -590,4 +462,3 @@ const Landing = () => {
 };
 
 export default Landing;
-

@@ -1,6 +1,7 @@
 import { useRef } from "react";
 import { motion } from "framer-motion";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { type PokemonBasic } from "@/lib/pokemon";
 import PokemonCard from "./PokemonCard";
 
@@ -10,6 +11,7 @@ interface HeroCarouselProps {
 }
 
 const HeroCarousel = ({ pokemon, onSelect }: HeroCarouselProps) => {
+  const { t } = useTranslation();
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const scroll = (direction: "left" | "right") => {
@@ -34,20 +36,24 @@ const HeroCarousel = ({ pokemon, onSelect }: HeroCarouselProps) => {
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.2 }}
       >
-        FEATURED POKÉMON
+        {t("hero.featured")}
       </motion.h2>
 
       <div className="relative group">
         {/* Scroll buttons */}
         <button
+          type="button"
+          aria-label="Scroll left"
           onClick={() => scroll("left")}
-          className="absolute left-2 top-1/2 -translate-y-1/2 z-10 p-3 rounded-full bg-muted/60 backdrop-blur-sm hover:bg-muted transition-colors text-foreground opacity-0 group-hover:opacity-100"
+          className="absolute left-2 top-1/2 -translate-y-1/2 z-10 p-3 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full bg-muted/75 backdrop-blur-sm hover:bg-muted transition-all text-foreground opacity-80 md:opacity-0 md:group-hover:opacity-100"
         >
           <ChevronLeft className="w-5 h-5" />
         </button>
         <button
+          type="button"
+          aria-label="Scroll right"
           onClick={() => scroll("right")}
-          className="absolute right-2 top-1/2 -translate-y-1/2 z-10 p-3 rounded-full bg-muted/60 backdrop-blur-sm hover:bg-muted transition-colors text-foreground opacity-0 group-hover:opacity-100"
+          className="absolute right-2 top-1/2 -translate-y-1/2 z-10 p-3 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full bg-muted/75 backdrop-blur-sm hover:bg-muted transition-all text-foreground opacity-80 md:opacity-0 md:group-hover:opacity-100"
         >
           <ChevronRight className="w-5 h-5" />
         </button>

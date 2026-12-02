@@ -28,8 +28,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     try {
       await signInWithPopup(auth, googleProvider);
       toast.success("Successfully logged in!");
-    } catch (error: any) {
-      toast.error("Failed to login", { description: error.message });
+    } catch (error: unknown) {
+      toast.error("Failed to login", { description: error instanceof Error ? error.message : String(error) });
     }
   };
 
@@ -37,8 +37,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     try {
       await signOut(auth);
       toast.success("Logged out.");
-    } catch (error: any) {
-      toast.error("Failed to log out", { description: error.message });
+    } catch (error: unknown) {
+      toast.error("Failed to log out", { description: error instanceof Error ? error.message : String(error) });
     }
   };
 

@@ -1,8 +1,9 @@
-import { createContext, useContext, useEffect, useState, ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, ReactNode } from "react";
 import { toast } from "sonner";
 import { useAuth } from "./AuthContext";
 import { db } from "@/lib/firebase";
 import { doc, getDoc, setDoc } from "firebase/firestore";
+import { MAX_POKEMON_ID, MIN_POKEMON_ID } from "@/lib/pokemon";
 
 interface TeamContextValue {
   teamIds: number[];
@@ -14,47 +15,81 @@ interface TeamContextValue {
 
 const TeamContext = createContext<TeamContextValue | undefined>(undefined);
 
+function sanitizeTeamIds(raw: unknown): number[] {
+  if (!Array.isArray(raw)) return [];
+  return Array.from(
+    new Set(
+      raw.filter(
+        (id): id is number =>
+          typeof id === "number" && Number.isInteger(id) && id >= MIN_POKEMON_ID && id <= MAX_POKEMON_ID
+      )
+    )
+  ).slice(0, 6);
+}
+
 export const TeamProvider = ({ children }: { children: ReactNode }) => {
   const { user } = useAuth();
+  const hasUrlTeamRef = useRef(
+    typeof window !== "undefined" && Boolean(new URLSearchParams(window.location.search).get("team"))
+  );
   const [teamIds, setTeamIds] = useState<number[]>(() => {
     try {
       const params = new URLSearchParams(window.location.search);
       const teamParam = params.get("team");
       if (teamParam) {
-        const ids = teamParam
-          .split(",")
-          .map((id) => parseInt(id, 10))
-          .filter((id) => !isNaN(id) && id > 0 && id <= 1025);
-        if (ids.length > 0) return ids.slice(0, 6);
+        const ids = sanitizeTeamIds(teamParam.split(",").map((id) => parseInt(id, 10)));
+        if (ids.length > 0) return ids;
       }
-      return JSON.parse(localStorage.getItem("pokedex-team") || "[]");
+      return sanitizeTeamIds(JSON.parse(localStorage.getItem("pokedex-team") || "[]"));
     } catch {
       return [];
     }
   });
 
-  // Load from Firebase on login
+  const hydratedUidRef = useRef<string | null>(null);
+  const teamIdsRef = useRef<number[]>(teamIds);
+  teamIdsRef.current = teamIds;
+
+  // Load from Firebase on login before allowing writes so empty local state never overwrites cloud data
   useEffect(() => {
-    if (user) {
-      const loadUserTeam = async () => {
-        try {
-          const docRef = doc(db, "users", user.uid);
-          const docSnap = await getDoc(docRef);
-          if (docSnap.exists() && docSnap.data().teamIds) {
-            setTeamIds(docSnap.data().teamIds);
-          }
-        } catch (e) {
-          console.error("Error loading team from cloud", e);
-        }
-      };
-      loadUserTeam();
+    if (!user) {
+      hydratedUidRef.current = null;
+      return;
     }
+
+    let cancelled = false;
+    const syncOnLogin = async () => {
+      try {
+        const docRef = doc(db, "users", user.uid);
+        const docSnap = await getDoc(docRef);
+        if (cancelled) return;
+
+        const cloudTeam = docSnap.exists() ? sanitizeTeamIds(docSnap.data().teamIds) : [];
+        if (!hasUrlTeamRef.current && cloudTeam.length > 0) {
+          setTeamIds(cloudTeam);
+        } else if (teamIdsRef.current.length > 0) {
+          await setDoc(docRef, { teamIds: teamIdsRef.current }, { merge: true });
+        }
+
+        hasUrlTeamRef.current = false;
+        if (!cancelled) {
+          hydratedUidRef.current = user.uid;
+        }
+      } catch (e) {
+        console.error("Error loading team from cloud", e);
+      }
+    };
+
+    syncOnLogin();
+    return () => {
+      cancelled = true;
+    };
   }, [user]);
 
-  // Save to Firebase and LocalStorage
+  // Save to LocalStorage and sync to Firebase only after login hydration has completed
   useEffect(() => {
     localStorage.setItem("pokedex-team", JSON.stringify(teamIds));
-    if (user) {
+    if (user && hydratedUidRef.current === user.uid) {
       const saveUserTeam = async () => {
         try {
           await setDoc(doc(db, "users", user.uid), { teamIds }, { merge: true });

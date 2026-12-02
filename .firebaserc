@@ -1,5 +1,7 @@
 {
-  "projects": {},
+  "projects": {
+    "default": "pokedex-v2-kutluhangil"
+  },
   "targets": {},
   "etags": {}
 }

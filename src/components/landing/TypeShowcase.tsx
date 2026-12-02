@@ -1,65 +1,64 @@
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
+import { useTranslation } from "react-i18next";
 import { getTypeColor } from "@/lib/pokemon";
 import TypePixelIcon from "../ui/TypePixelIcon";
 
 const TYPES = [
-  "normal","fire","water","electric","grass","ice","fighting","poison","ground",
-  "flying","psychic","bug","rock","ghost","dragon","dark","steel","fairy",
+  "normal", "fire", "water", "electric", "grass", "ice", "fighting", "poison", "ground",
+  "flying", "psychic", "bug", "rock", "ghost", "dragon", "dark", "steel", "fairy",
 ];
 
 const TypeShowcase = () => {
+  const { t } = useTranslation();
+
   return (
-    <section className="relative z-10 py-24 px-6">
-      <div className="max-w-6xl mx-auto">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          className="text-center mb-12"
-        >
-          <h2 className="font-pixel text-2xl md:text-4xl mb-3 text-glow-cyan">TYPE INDEX</h2>
-          <p className="text-muted-foreground max-w-xl mx-auto">
-            Tap any element to filter the Pokédex by that type instantly.
-          </p>
-        </motion.div>
-        
-        <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-9 gap-3 md:gap-4">
-          {TYPES.map((t, i) => {
-            const c = getTypeColor(t);
+    <section className="relative z-10 py-12 px-6">
+      <div className="max-w-6xl mx-auto glass-card p-6 md:p-8">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-2 mb-6">
+          <div>
+            <h2 className="font-pixel text-lg md:text-2xl text-glow-cyan">{t("types.title")}</h2>
+            <p className="text-sm text-muted-foreground mt-1">{t("types.subtitle")}</p>
+          </div>
+          <Link
+            to="/explore?filter=all"
+            className="font-pixel text-[8px] text-accent hover:underline self-start md:self-auto"
+          >
+            ALL 18 TYPES →
+          </Link>
+        </div>
+
+        <div className="grid grid-cols-3 sm:grid-cols-6 lg:grid-cols-9 gap-2.5">
+          {TYPES.map((type, i) => {
+            const c = getTypeColor(type);
             return (
               <motion.div
-                key={t}
-                initial={{ opacity: 0, scale: 0.6 }}
+                key={type}
+                initial={{ opacity: 0, scale: 0.9 }}
                 whileInView={{ opacity: 1, scale: 1 }}
                 viewport={{ once: true }}
-                transition={{ delay: i * 0.03, type: "spring", stiffness: 200 }}
+                transition={{ delay: i * 0.015 }}
               >
                 <Link
-                  to={`/explore?types=${t}`}
-                  className="group relative flex flex-col items-center justify-center aspect-square rounded-xl border border-border/50 bg-card/40 backdrop-blur-md overflow-hidden hover:border-transparent transition-all hover:-translate-y-1"
-                  style={{ ["--tc" as any]: `hsl(${c})` }}
+                  to={`/explore?types=${type}`}
+                  className="group relative flex items-center gap-2 px-3 py-2.5 rounded-xl border border-border/50 bg-background/50 hover:-translate-y-0.5 transition-all overflow-hidden"
                 >
                   <span
                     className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity"
                     style={{
-                      background: `radial-gradient(circle at 50% 50%, hsl(${c} / 0.55), transparent 70%)`,
+                      background: `linear-gradient(135deg, hsl(${c} / 0.25), transparent 80%)`,
                     }}
-                  />
-                  <span
-                    className="absolute -inset-1 rounded-xl opacity-0 group-hover:opacity-80 blur-xl transition-opacity -z-10"
-                    style={{ background: `hsl(${c} / 0.6)` }}
                   />
                   <TypePixelIcon
-                    type={t}
-                    className="w-7 h-7 md:w-9 md:h-9 mb-2 transition-transform group-hover:scale-110"
+                    type={type}
+                    className="w-4 h-4 shrink-0 transition-transform group-hover:scale-110 relative"
                     style={{
                       color: `hsl(${c})`,
-                      filter: `drop-shadow(0 0 8px hsl(${c} / 0.7))`
+                      filter: `drop-shadow(0 0 6px hsl(${c} / 0.65))`,
                     }}
                   />
-                  <span className="font-pixel text-[8px] md:text-[9px] tracking-widest text-foreground/80 group-hover:text-foreground uppercase relative">
-                    {t}
+                  <span className="font-pixel text-[7px] text-foreground/85 group-hover:text-foreground uppercase truncate relative">
+                    {type}
                   </span>
                 </Link>
               </motion.div>

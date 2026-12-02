@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="dayBase" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f8fafc" />
+      <stop offset="50%" stop-color="#eef4fb" />
+      <stop offset="100%" stop-color="#e2ebf6" />
+    </linearGradient>
+    <radialGradient id="sunBeam" cx="18%" cy="12%" r="65%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.95" />
+      <stop offset="45%" stop-color="#e0f2fe" stop-opacity="0.55" />
+      <stop offset="100%" stop-color="#e0f2fe" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="coreGlow" cx="76%" cy="46%" r="36%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.22" />
+      <stop offset="55%" stop-color="#e11d48" stop-opacity="0.08" />
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0" />
+    </radialGradient>
+    <pattern id="cadGrid" width="48" height="48" patternUnits="userSpaceOnUse">
+      <path d="M 48 0 L 0 0 0 48" fill="none" stroke="#94a3b8" stroke-width="0.6" stroke-opacity="0.24" />
+      <circle cx="48" cy="48" r="1.1" fill="#0284c7" fill-opacity="0.25" />
+    </pattern>
+    <linearGradient id="beamSlope" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.65" />
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0" />
+    </linearGradient>
+  </defs>
+
+  <rect width="1920" height="1080" fill="url(#dayBase)" />
+  <rect width="1920" height="1080" fill="url(#cadGrid)" />
+  <rect width="1920" height="1080" fill="url(#sunBeam)" />
+  <rect width="1920" height="1080" fill="url(#coreGlow)" />
+
+  <!-- Architectural Sunlight Glass Diagonals -->
+  <polygon points="0,0 560,0 1080,1080 520,1080" fill="url(#beamSlope)" />
+  <polygon points="620,0 860,0 1380,1080 1140,1080" fill="url(#beamSlope)" opacity="0.55" />
+
+  <!-- Silph Co. Laboratory Geometric Wall Panels -->
+  <g stroke="#cbd5e1" stroke-width="1.5" fill="none" opacity="0.75">
+    <path d="M 80 140 L 640 140 L 720 220 L 720 820 L 640 900 L 80 900 Z" fill="#ffffff" fill-opacity="0.35" />
+    <path d="M 1180 120 L 1840 120 L 1840 940 L 1180 940 L 1110 870 L 1110 190 Z" fill="#ffffff" fill-opacity="0.3" />
+  </g>
+
+  <!-- Central Ceramic Pokéball Hardware Blueprint -->
+  <g transform="translate(1420, 500)">
+    <circle r="330" fill="#ffffff" fill-opacity="0.45" stroke="#94a3b8" stroke-width="1.4" stroke-dasharray="10 8" />
+    <circle r="270" fill="none" stroke="#0284c7" stroke-width="2" stroke-opacity="0.3" />
+    <path d="M -270 0 A 270 270 0 0 1 270 0 Z" fill="#e11d48" fill-opacity="0.06" />
+    <circle r="215" fill="none" stroke="#e11d48" stroke-width="1.6" stroke-opacity="0.28" stroke-dasharray="28 12" />
+    <line x1="-350" y1="0" x2="-90" y2="0" stroke="#475569" stroke-width="2.5" stroke-opacity="0.25" />
+    <line x1="90" y1="0" x2="350" y2="0" stroke="#475569" stroke-width="2.5" stroke-opacity="0.25" />
+    <circle r="76" fill="#ffffff" fill-opacity="0.82" stroke="#0284c7" stroke-width="2.5" stroke-opacity="0.45" />
+    <circle r="40" fill="#38bdf8" fill-opacity="0.25" stroke="#0284c7" stroke-width="1.8" stroke-opacity="0.55" />
+    <circle r="14" fill="#0284c7" fill-opacity="0.45" />
+  </g>
+
+  <!-- Secondary Left Lab Lens & Circuit Traces -->
+  <g stroke="#0284c7" stroke-width="1.6" stroke-opacity="0.28" fill="none">
+    <path d="M 120 260 H 420 L 490 330 H 920" />
+    <path d="M 120 310 H 350 L 430 390 H 840" stroke="#e11d48" stroke-opacity="0.22" />
+    <path d="M 180 780 H 540 L 620 700 H 1040" />
+    <circle cx="490" cy="330" r="5" fill="#0284c7" fill-opacity="0.4" />
+    <circle cx="920" cy="330" r="6" fill="#0284c7" fill-opacity="0.4" />
+    <circle cx="620" cy="700" r="5" fill="#e11d48" fill-opacity="0.4" />
+  </g>
+
+  <!-- Floating Optical Spec Rings -->
+  <g transform="translate(340, 520)" opacity="0.6">
+    <circle r="115" fill="none" stroke="#0284c7" stroke-width="1.2" stroke-dasharray="6 6" />
+    <circle r="86" fill="#ffffff" fill-opacity="0.5" stroke="#94a3b8" stroke-width="1" />
+    <circle r="22" fill="#e11d48" fill-opacity="0.16" />
+  </g>
+
+  <!-- Corner Precision Reticles -->
+  <g stroke="#0284c7" stroke-width="2" stroke-opacity="0.35" fill="none">
+    <path d="M 48 88 V 48 H 88" />
+    <path d="M 1832 48 H 1872 V 88" />
+    <path d="M 48 992 V 1032 H 88" />
+    <path d="M 1832 1032 H 1872 V 992" />
+  </g>
+</svg>

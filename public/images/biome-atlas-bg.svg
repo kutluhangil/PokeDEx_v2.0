@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 420" width="1600" height="420" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <!-- 6-Biome Panoramic Horizon Gradient: Forest -> Sea -> Cave -> Mountain -> Urban -> Astral -->
+    <linearGradient id="atlasSpectrum" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#064e3b" />
+      <stop offset="20%" stop-color="#0369a1" />
+      <stop offset="40%" stop-color="#3b0764" />
+      <stop offset="60%" stop-color="#9a3412" />
+      <stop offset="80%" stop-color="#854d0e" />
+      <stop offset="100%" stop-color="#311042" />
+    </linearGradient>
+    <linearGradient id="skyFade" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#020617" stop-opacity="0.7" />
+      <stop offset="60%" stop-color="#020617" stop-opacity="0.15" />
+      <stop offset="100%" stop-color="#020617" stop-opacity="0.85" />
+    </linearGradient>
+  </defs>
+
+  <rect width="1600" height="420" fill="url(#atlasSpectrum)" />
+
+  <!-- Layered Terrain Silhouettes Across Biomes -->
+  <!-- Forest hills -->
+  <path d="M 0 310 Q 110 210 250 285 T 450 320 L 450 420 L 0 420 Z" fill="#022c22" fill-opacity="0.82" />
+  <!-- Ocean waves -->
+  <path d="M 250 330 Q 370 290 480 330 T 680 315 L 680 420 L 250 420 Z" fill="#0c4a6e" fill-opacity="0.82" />
+  <!-- Crystal cave spires -->
+  <polygon points="560,420 620,180 680,420" fill="#581c87" fill-opacity="0.75" />
+  <polygon points="640,420 715,140 785,420" fill="#7e22ce" fill-opacity="0.65" />
+  <!-- Volcanic mountain ridge -->
+  <polygon points="790,420 940,110 1090,420" fill="#431407" fill-opacity="0.9" />
+  <circle cx="940" cy="110" r="34" fill="#f97316" fill-opacity="0.45" />
+  <!-- Electric city skyline -->
+  <g fill="#1e293b" fill-opacity="0.9">
+    <rect x="1100" y="210" width="44" height="210" />
+    <rect x="1156" y="160" width="52" height="260" />
+    <rect x="1220" y="235" width="38" height="185" />
+    <rect x="1270" y="185" width="46" height="235" />
+  </g>
+  <g fill="#facc15" fill-opacity="0.7">
+    <rect x="1170" y="182" width="8" height="8" />
+    <rect x="1186" y="182" width="8" height="8" />
+    <rect x="1170" y="206" width="8" height="8" />
+    <rect x="1285" y="204" width="10" height="10" />
+  </g>
+  <!-- Astral rings & stars -->
+  <g transform="translate(1450, 150)">
+    <circle r="75" fill="#e879f9" fill-opacity="0.14" stroke="#f0abfc" stroke-width="1.5" stroke-opacity="0.45" />
+    <ellipse rx="115" ry="26" transform="rotate(-18)" fill="none" stroke="#c084fc" stroke-width="1.6" stroke-opacity="0.55" />
+  </g>
+
+  <rect width="1600" height="420" fill="url(#skyFade)" />
+
+  <!-- Horizon Energy Line -->
+  <path d="M 0 340 L 1600 340" stroke="#ffffff" stroke-opacity="0.14" stroke-width="1" stroke-dasharray="6 6" />
+</svg>
