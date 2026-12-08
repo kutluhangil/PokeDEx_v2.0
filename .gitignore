@@ -24,3 +24,5 @@ dist-ssr
 *.sw?
 .vercel
 .gstack/
+deploy/tunnel.env
+deploy/.env
